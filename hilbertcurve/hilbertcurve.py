@@ -21,7 +21,7 @@ import numpy as np
 def _binary_repr(num: int, width: int) -> str:
     """Return a binary string representation of `num` zero padded to `width`
     bits."""
-    return format(num, 'b').zfill(width)
+    pass
 
 
 class HilbertCurve:
@@ -92,9 +92,7 @@ class HilbertCurve:
             x (list): transpose of h
                 (n components with values between 0 and 2**p-1)
         """
-        h_bit_str = _binary_repr(h, self.p*self.n)
-        x = [int(h_bit_str[i::self.n], 2) for i in range(self.n)]
-        return x
+        pass
 
 
     def _transpose_to_hilbert_integer(self, x: Iterable[int]) -> int:
@@ -107,9 +105,7 @@ class HilbertCurve:
         Returns:
             h (int): integer distance along hilbert curve
         """
-        x_bit_str = [_binary_repr(x[i], self.p) for i in range(self.n)]
-        h = int(''.join([y[i] for i in range(self.p) for y in x_bit_str]), 2)
-        return h
+        pass
 
 
     def point_from_distance(self, distance: int) -> Iterable[int]:
@@ -122,31 +118,7 @@ class HilbertCurve:
             point (iterable of ints): an n-dimensional vector of lengh n where
             each component value is between 0 and 2**p-1.
         """
-        x = self._hilbert_integer_to_transpose(int(distance))
-        z = 2 << (self.p-1)
-
-        # Gray decode by H ^ (H/2)
-        t = x[self.n-1] >> 1
-        for i in range(self.n-1, 0, -1):
-            x[i] ^= x[i-1]
-        x[0] ^= t
-
-        # Undo excess work
-        q = 2
-        while q != z:
-            p = q - 1
-            for i in range(self.n-1, -1, -1):
-                if x[i] & q:
-                    # invert
-                    x[0] ^= p
-                else:
-                    # exchange
-                    t = (x[0] ^ x[i]) & p
-                    x[0] ^= t
-                    x[i] ^= t
-            q <<= 1
-
-        return x
+        pass
 
 
     def points_from_distances(
@@ -165,37 +137,7 @@ class HilbertCurve:
                 where each vector has lengh n and component values between 0 and 2**p-1.
                 if match_type=False will be list of lists else type(points) = type(distances)
         """
-        for ii, dist in enumerate(distances):
-            if (dist % 1) != 0:
-                raise TypeError(
-                    "all values in distances must be int or floats that are convertible to "
-                    "int but found distances[{}]={}".format(ii, dist))
-            if dist > self.max_h:
-                raise ValueError(
-                    "all values in distances must be <= 2**(p*n)-1={} but found "
-                    "distances[{}]={} ".format(self.max_h, ii, dist))
-            if dist < self.min_h:
-                raise ValueError(
-                    "all values in distances must be >= {} but found distances[{}]={} "
-                    "".format(self.min_h, ii, dist))
-
-        if self.n_procs == 0:
-            points = []
-            for distance in distances:
-                x = self.point_from_distance(distance)
-                points.append(x)
-        else:
-            with Pool(self.n_procs) as p:
-                points = p.map(self.point_from_distance, distances)
-
-        if match_type:
-            if isinstance(distances, np.ndarray):
-                points = np.array(points, dtype=distances.dtype)
-            else:
-                target_type = type(distances)
-                points = target_type([target_type(vec) for vec in points])
-
-        return points
+        pass
 
 
     def distance_from_point(self, point: Iterable[int]) -> int:
@@ -208,37 +150,7 @@ class HilbertCurve:
         Returns:
             distance (int): integer distance along hilbert curve
         """
-        point = [int(el) for el in point]
-
-        m = 1 << (self.p - 1)
-
-        # Inverse undo excess work
-        q = m
-        while q > 1:
-            p = q - 1
-            for i in range(self.n):
-                if point[i] & q:
-                    point[0] ^= p
-                else:
-                    t = (point[0] ^ point[i]) & p
-                    point[0] ^= t
-                    point[i] ^= t
-            q >>= 1
-
-        # Gray encode
-        for i in range(1, self.n):
-            point[i] ^= point[i-1]
-        t = 0
-        q = m
-        while q > 1:
-            if point[self.n-1] & q:
-                t ^= q - 1
-            q >>= 1
-        for i in range(self.n):
-            point[i] ^= t
-
-        distance = self._transpose_to_hilbert_integer(point)
-        return distance
+        pass
 
 
     def distances_from_points(
@@ -257,45 +169,7 @@ class HilbertCurve:
             distances (iterable of int): iterable of integer distances along hilbert curve
               the return type will match the type used for points.
         """
-        for ii, point in enumerate(points):
-
-            if len(point) != self.n:
-                raise ValueError(
-                    "all vectors in points must have length n={} "
-                    "but found points[{}]={}".format(self.n, ii, point))
-
-            if any(elx > self.max_x for elx in point):
-                raise ValueError(
-                    "all coordinate values in all vectors in points must be <= 2**p-1={} "
-                    "but found points[{}]={}".format(self.max_x, ii, point))
-
-            if any(elx < self.min_x for elx in point):
-                raise ValueError(
-                    "all coordinate values in all vectors in points must be > {} "
-                    "but found points[{}]={}".format(self.min_x, ii, point))
-
-            if any((elx % 1) != 0 for elx in point):
-                raise TypeError(
-                    "all coordinate values in all vectors in points must be int or floats "
-                    "that are convertible to int but found points[{}]={}".format(ii, point))
-
-        if self.n_procs == 0:
-            distances = []
-            for point in points:
-                distance = self.distance_from_point(point)
-                distances.append(distance)
-        else:
-            with Pool(self.n_procs) as p:
-                distances = p.map(self.distance_from_point, points)
-
-        if match_type:
-            if isinstance(points, np.ndarray):
-                distances = np.array(distances, dtype=points.dtype)
-            else:
-                target_type = type(points)
-                distances = target_type(distances)
-
-        return distances
+        pass
 
 
     def __str__(self):
